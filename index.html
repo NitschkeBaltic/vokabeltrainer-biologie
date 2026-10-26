@@ -101,6 +101,8 @@ main.m .lx{display:none!important}
 .mi small{font-weight:400;color:var(--mut);font-size:.72rem;text-align:right}
 .mi.armed small{color:#fff}
 .gap{height:14px}
+.td{text-align:center;color:var(--mut);font-size:.8rem;margin:-4px 0 8px;min-height:1.1em}
+.td.hit{color:var(--grn);font-weight:600}
 .mi.warn small{color:var(--no);font-weight:600}
 #bMenu.dot::after{content:"";display:inline-block;width:.55rem;height:.55rem;border-radius:50%;background:var(--no);margin-left:8px;vertical-align:middle}
 .mg{font-size:.7rem;letter-spacing:.04em;text-transform:uppercase;color:var(--mut);margin:16px 2px 6px}
@@ -117,6 +119,7 @@ main.m .lx{display:none!important}
 <div class="note lx" id="tip" hidden></div><div class="note warn lx" id="warn" hidden></div>
 <div class="sub lx" id="sub"></div>
 <div class="boxes lx" id="boxes"></div>
+<div class="td lx" id="td"></div>
 <div class="bar lx"><i id="bar"></i></div>
 <div id="stage"><div class="card" style="cursor:default"><div class="hint">Lädt … Bleibt diese Meldung stehen, läuft die Seite in einer Vorschau ohne JavaScript (z. B. Dateivorschau). Bitte den Link direkt in Safari öffnen.</div></div></div>
 <div class="row lx" id="rate">
@@ -187,7 +190,7 @@ function pick(){
 // Kapazität = Tagesziel von „Alle Themen“. Nach Fristen geordnet (Moore-Hodgson) fällt aus der Planung, was in der Frist nicht mehr zu schaffen ist (zuerst das größte Thema).
 // Rangfolge: 1. planbare Themen, die früheste Frist zuerst (das ist bei ausreichender Kapazität beweisbar optimal), 2. nicht mehr planbare Themen (ebenfalls früheste Frist zuerst), 3. Themen ohne Frist (zufällig).
 function topicPlan(){const C=Math.max(1,capK()),jobs=[];
-  TOPICS.forEach(t=>{const dd=dueDays(t.id);if(dd!==null&&dd>=0)jobs.push({id:t.id,r:restT(t.id),D:Math.max(1,dd)})});
+  TOPICS.forEach(t=>{const dd=dueDays(t.id);if(dd!==null&&dd>=0)jobs.push({id:t.id,r:restT(t.id),D:effD(dd)})});
   jobs.sort((a,b)=>a.D-b.D||a.r-b.r);const sel=[],late=new Set();let tot=0;
   jobs.forEach(j=>{sel.push(j);tot+=j.r;if(tot>C*j.D){const m=sel.reduce((a,b)=>b.r>a.r?b:a);sel.splice(sel.indexOf(m),1);tot-=m.r;late.add(m.id)}});
   const rank={};jobs.forEach(j=>rank[j.id]=(late.has(j.id)?1000:2000)+Math.max(0,999-j.D));return rank}
@@ -483,10 +486,10 @@ function next(){isChk=false;cur=(idle()&&S.cel!==S.topic)?null:pick();shown=fals
 function reveal(){if(cur!=null&&!shown&&!editing){shown=true;render()}}
 function rate(ok){
   if(qz)return qzRate(ok);
-  if(!shown||cur==null||editing)return;MSG="";try{motTime()}catch(e){}const c=st(cur);c.s=1;S.t++;c.l=S.t;S.ts=Date.now();
+  if(!shown||cur==null||editing)return;MSG="";try{motVisit()}catch(e){}try{motTime()}catch(e){}const c=st(cur);c.s=1;S.t++;c.l=S.t;S.ts=Date.now();
   if(ok){c.n=0;
     if(c.b>=LAST)c.d=S.t+gapR(LAST);
-    else if(c.b===3){c.b=LAST;c.w=0;c.d=S.t+gapR(LAST);try{motHit()}catch(e){}} // „Sitzt“ in Fach 4 → „Gelernt“
+    else if(c.b===3){c.b=LAST;c.w=0;c.d=S.t+gapR(LAST);if(!c.g){c.g=1;try{motHit()}catch(e){}}} // „Sitzt“ in Fach 4 → „Gelernt“
     else{c.b++;if(c.b===3)c.ss=S.sess;c.d=S.t+gapR(c.b)}}
   else{c.b=(isChk&&c.b===LAST)?3:c.b===LAST?2:Math.max(0,c.b-1);c.w=0;c.n=(c.n||0)+1;c.d=S.t+2+Math.min(c.n,2)} // Einstiegs-Check: „Gelernt“ + „Nochmal“ → Fach 4
   if(isChk&&ok)S.cq=0; // Check bestanden
@@ -529,14 +532,32 @@ function migEx(){if(M.exam){TOPICS.forEach(t=>{if(!M.ex[t.id])M.ex[t.id]=M.exam}
 const daysTo=d=>{const dd=Math.round((new Date(d+"T00:00:00")-new Date(dk()+"T00:00:00"))/864e5);return isNaN(dd)?null:dd};
 function dueDays(tid){migEx();const d=M.ex[tid];return d?daysTo(d):null}
 const restT=tid=>CARDS.filter((c,i)=>c.tids.includes(tid)&&st(i).b!==LAST).length;
-const oneT=t=>{const dd=dueDays(t);if(dd===null||dd<0)return null;
-    const r=M.sod&&M.sod.d===dk()&&M.sod.r&&typeof M.sod.r==="object"&&M.sod.r[t]!==undefined?M.sod.r[t]:restT(t);return Math.ceil(r/Math.max(1,dd))};
-function sugK(){let s=0,any=0;TOPICS.forEach(t=>{const v=oneT(t.id);if(v!==null){any=1;s+=v}});return any?s:null} // Summe der Themen mit Datum im aktuellen Kurs
-// Tagesziel „Alle Themen“ gilt kursübergreifend: Summe der Vorschläge aller aktiven Kurse (offene Karten und mindestens ein Thema mit Frist)
-function sugAll(){let s=0,any=0;KM.kurse.forEach(k=>{const v=k.id===K.id?sugK():peekSug(k.id);if(v!==null){any=1;s+=v}});return any?clampG(s):null}
-function sugg(k){if(k!=="all"){const v=oneT(k);return v===null?null:clampG(v)}return sugAll()} // offene Karten (Stand Tagesbeginn) ÷ Tage bis „Fällig“; bei „Alle Themen“ die Summe aller Kurse
+// Fristen: 2 Tage Puffer (Rückfälle aus „Gelernt“, Anlaufzeit der Fächer); die Anzeige „fällig in x Tagen“ bleibt das echte Datum
+const BUF=2,effD=dd=>Math.max(1,dd-BUF);
+const oneE=t=>{const dd=dueDays(t);if(dd===null||dd<0)return null;
+    const r=M.sod&&M.sod.d===dk()&&M.sod.r&&typeof M.sod.r==="object"&&M.sod.r[t]!==undefined?M.sod.r[t]:restT(t);return r/effD(dd)};
+const oneT=t=>{const v=oneE(t);return v===null?null:Math.ceil(v-1e-9)};
+function sugKE(){let s=0,any=0;TOPICS.forEach(t=>{const v=oneE(t.id);if(v!==null){any=1;s+=v}});return any?s:null} // genaue Summe der Themen mit Datum im aktuellen Kurs (erst am Ende runden)
+function sugK(){const v=sugKE();return v===null?null:Math.ceil(v-1e-9)}
+// Tagesziel „Alle Themen“ gilt kursübergreifend: Summe der Vorschläge aller aktiven Kurse (offene Karten und mindestens ein Thema mit Frist), erst die Gesamtsumme wird aufgerundet
+function sugAll(){let s=0,any=0;KM.kurse.forEach(k=>{const v=k.id===K.id?sugKE():peekSugE(k.id);if(v!==null){any=1;s+=v}});return any?clampG(Math.ceil(s-1e-9)):null}
+function sugg(k){if(k!=="all"){const v=oneT(k);return v===null?null:clampG(v)}return sugAll()} // offene Karten (Stand Tagesbeginn) ÷ (Tage bis „Fällig“ − 2); bei „Alle Themen“ die Summe aller Kurse
 function capK(){const ga=goal("all"),sk=sugK(),sa=sugAll();return (M.gk.all&&sk!==null&&sa)?Math.max(1,Math.round(ga*sk/sa)):(sk!==null?clampG(sk):ga)} // Anteil des Kurses am Tagesziel (für die Reihenfolge neuer Karten)
-function sugParts(){return KM.kurse.map(k=>({n:k.name,v:k.id===K.id?sugK():peekSug(k.id)})).filter(x=>x.v>0)}
+function sugParts(){const a=KM.kurse.map(k=>({n:k.name,e:k.id===K.id?sugKE():peekSugE(k.id)})).filter(x=>x.e>0),tot=Math.ceil(a.reduce((s,x)=>s+x.e,0)-1e-9);
+  a.forEach(x=>{x.v=Math.floor(x.e+1e-9)});let rest=tot-a.reduce((s,x)=>s+x.v,0);
+  a.map((x,i)=>({i,f:x.e-x.v})).sort((p,q)=>q.f-p.f).forEach(o=>{if(rest>0){a[o.i].v++;rest--}});return a.filter(x=>x.v>0)} // Anteile je Kurs, ergeben zusammen genau den Gesamtvorschlag
+// Nächste Frist über alle Kurse
+function nearAll(){let best=null;KM.kurse.forEach(k=>{const cur=k.id===K.id,P=cur?null:peek(k.id),tp=cur?TOPICS:P.topics,ex=cur?M.ex:ob(P.P.ex);
+    tp.forEach(t=>{const d=ex[t.id];if(!d)return;const dd=daysTo(d);if(dd===null||dd<0)return;if(!best||dd<best.dd)best={x:t,dd,date:d,kn:(KM.kurse.length>1&&!cur)?k.name:""}})});return best}
+// Tagesstand unter den Fächern
+function td(){const e=$("td");if(!e)return;const k=S.topic,t=cnt(k,dk()),g=goal(k);e.textContent=`Heute ${t} von ${g}`;e.classList.toggle("hit",t>=g)}
+// Kleine Rückmeldungen (nur Fakten, kein Druck): Besuche pro Tag, Wiedersehen nach Pause
+let visited=false;
+function motVisit(){if(visited)return;visited=true;const d=dk();G.vd=(G.vd&&G.vd.d===d)?G.vd:{d,n:0};G.vd.n=(G.vd.n||0)+1;G.ld=d;mSave()}
+function welcome(){try{const d=dk(),vd=(G.vd&&G.vd.d===d)?(G.vd.n||0):0,ld=/^\d{4}-\d\d-\d\d$/.test(G.ld)?G.ld:(Object.keys(G.hist).sort().pop()||"");let m="";
+  if(vd>=1)m=`Heute schon zum ${vd+1}. Mal geübt.`+(vd===2?" Verteiltes Üben wirkt.":"");
+  else if(ld){const gap=-daysTo(ld);if(gap>=2)m="Schön, dass du wieder da bist.";else if(gap===1){const y=G.hist[dk(dAgo(1))]||0;if(y>0)m=`Gestern: ${y} ${y===1?"Karte":"Karten"} neu in „Gelernt“.`}}
+  if(m)MSG=m}catch(e){}}
 function snap(){if(!M.sod||M.sod.d!==dk()||typeof M.sod.r!=="object"){const r={};TOPICS.forEach(t=>r[t.id]=restT(t.id));M.sod={d:dk(),r};mSave()}} // offene Karten je Thema zu Tagesbeginn: der Vorschlag bleibt über den Tag stabil
 const goal=k=>(M.gk[k||S.topic])||sugg(k||S.topic)||M.goal;
 function fixHit(){[...new Set([S.topic,"all"])].forEach(k=>setHit(k,dk(),cnt(k,dk())>=goal(k)))}
@@ -552,15 +573,15 @@ function motHit(){M.nq=(M.nq||0)+1;const d=dk(),tids=CARDS[cur].tids,k=S.topic,w
   else if(!MSG){if(G>=4&&t===Math.ceil(G/2))m=`Halbzeit: ${t} von ${G} für heute`;else if(G>=3&&G-t===1)m="Noch 1 Karte bis zum Tagesziel";else if(t%3===0)m=t>G?`${t} Karten heute – Ziel übertroffen`:`Heute ${t} von ${G} – weiter so`}
   const p=pct();for(const q of [25,50,75,100])if(p>=q&&!M.ms[q]){M.ms[q]=1;m=`${q} % aller Karten sind „Gelernt“`}
   if(m)MSG=m;mSave()}
-function motUpd(){snap();
+function motUpd(){snap();td();
   const p=pct();let ch=0;for(const q of [25,50,75,100])if(M.ms[q]&&p<q){delete M.ms[q];ch=1}if(ch)mSave();
   if($("motP"))motPanel()}
 function motPanel(){const P=$("motP"),k=S.topic,all=k==="all";migEx();
   const d=dk(),t=cnt(k,d),G=goal(k),sg=sugg(k),DN=["So","Mo","Di","Mi","Do","Fr","Sa"];
-  const near=all?TOPICS.map(x=>({x,dd:dueDays(x.id)})).filter(y=>y.dd!==null&&y.dd>=0).sort((a,b)=>a.dd-b.dd)[0]:null;
+  const near=all?nearAll():null;
   const due=M.ex[k]||"",dd=all?(near?near.dd:null):dueDays(k),inD=n=>n===0?"heute":`in ${n} ${n===1?"Tag":"Tagen"}`;
   let h=`<div class="mrow" style="justify-content:space-between"><span class="nw">Heute: <b>${t}</b> von <input type="number" id="mGoal" min="1" max="99" value="${G}" aria-label="Heute zu lernende Karten">${all&&KM.kurse.length>1?' <span style="color:var(--mut)">alle Kurse</span>':""}</span>${all?"":`<span class="nw">Fällig: <input type="date" id="mDue" value="${esc(due)}" aria-label="Fälligkeitsdatum"></span>`}</div><div class="mbar"><i style="width:${Math.min(100,t/G*100)}%"></i></div>`;
-  if(sg!==null)h+=`<div class="mrow" style="color:var(--mut)">Vorschlag: ${sg} pro Tag${all?(near?` · als Nächstes fällig: ${near.x.num} ${inD(near.dd)}`:""):` · fällig ${inD(dd)}`}${(all&&KM.kurse.length>1&&sugParts().length>1)?" · "+sugParts().map(p=>esc(p.n)+" "+p.v).join(" · "):""}${M.gk[k]&&M.gk[k]!==sg?` <button class="lnk" id="mAuto">Vorschlag übernehmen</button>`:""}</div>`;
+  if(sg!==null)h+=`<div class="mrow" style="color:var(--mut)">Vorschlag: ${sg} pro Tag${all?(near?` · als Nächstes fällig: ${near.kn?esc(near.kn)+" · ":""}${near.x.num} ${inD(near.dd)}`:""):` · fällig ${inD(dd)}`}${(all&&KM.kurse.length>1&&sugParts().length>1)?" · "+sugParts().map(p=>esc(p.n)+" "+p.v).join(" · "):""}${M.gk[k]&&M.gk[k]!==sg?` <button class="lnk" id="mAuto">Vorschlag übernehmen</button>`:""}</div>`;
   else if(!all&&dd!==null&&dd<0)h+=`<div class="mrow" style="color:var(--mut)">Das Fälligkeitsdatum ist vorbei.</div>`;
   const days=[];for(let i=6;i>=0;i--){const dy=dk(dAgo(i));days.push({n:DN[dAgo(i).getDay()],c:cnt(k,dy),h:hitOf(k,dy)})}
   const mx=Math.max(G,...days.map(x=>x.c)),sum=days.reduce((a,x)=>a+x.c,0),hits=days.filter(x=>x.h).length,s=streak(k);
@@ -609,9 +630,9 @@ function kInfo(){document.title="Lernkarten | "+K.name;{const mb=$("bMenu");if(m
 function peek(kid){const k=KM.kurse.find(x=>x.id===kid),L=x=>rd(kk(kid,x),null),ov=L("t"),uu=L("u"),s=L("s");
   return {topics:mergeTopics(baseOf(k),Array.isArray(ov)?ov:[]),U:Array.isArray(uu)?uu:[],S:(s&&s.c&&!Array.isArray(s.c))?s:{c:{}},P:ob(L("p"))}} // Daten eines anderen Kurses lesen, ohne zu wechseln
 const topicsOf=kid=>kid===K.id?TOPICS:peek(kid).topics;
-function peekSug(kid){const p=peek(kid),ex=ob(p.P.ex),sod=(p.P.sod&&p.P.sod.d===dk()&&p.P.sod.r&&typeof p.P.sod.r==="object")?p.P.sod.r:null,cards=mkCards(p.topics,p.U),sc=p.S.c;
+function peekSugE(kid){const p=peek(kid),ex=ob(p.P.ex),sod=(p.P.sod&&p.P.sod.d===dk()&&p.P.sod.r&&typeof p.P.sod.r==="object")?p.P.sod.r:null,cards=mkCards(p.topics,p.U),sc=p.S.c;
   const rest=tid=>cards.filter(c=>c.tids.includes(tid)&&!(sc[c.k]&&sc[c.k].b===LAST)).length;
-  let s=0,any=0;p.topics.forEach(t=>{const d=ex[t.id];if(!d)return;const dd=daysTo(d);if(dd===null||dd<0)return;const r=(sod&&sod[t.id]!==undefined)?sod[t.id]:rest(t.id);any=1;s+=Math.ceil(r/Math.max(1,dd))});return any?s:null}
+  let s=0,any=0;p.topics.forEach(t=>{const d=ex[t.id];if(!d)return;const dd=daysTo(d);if(dd===null||dd<0)return;const r=(sod&&sod[t.id]!==undefined)?sod[t.id]:rest(t.id);any=1;s+=r/effD(dd)});return any?s:null}
 const persistKurs=()=>{save();saveE();saveU();mSave()};
 function loadKurs(id){K=KM.kurse.find(k=>k.id===id)||KM.kurse[0];
   E=ob(rd(kk(K.id,"e"),{}));const u=rd(kk(K.id,"u"),[]);U=Array.isArray(u)?u:[];
@@ -630,7 +651,7 @@ function delKurs(id){if(KM.kurse.length<2)return;const k=KM.kurse.find(x=>x.id==
   if(K.id===id){const n=KM.kurse[0].id;KM.cur=n;loadKurs(n);resetUI();startSession()}
   wMeta()}
 function restoreShip(id){if(!SHIPN[id]||KM.kurse.some(k=>k.id===id))return;KM.kurse.push({id,name:uniqueName(SHIPN[id]),ship:1});KM.gone=KM.gone.filter(x=>x!==id);wMeta()}
-function loadG(){const g=rd(GKEY,null);G=Object.assign({nm:"",goal:5,hist:{},hit:{},ga:null,hint:0},ob(g));
+function loadG(){const g=rd(GKEY,null);G=Object.assign({nm:"",goal:5,hist:{},hit:{},ga:null,hint:0,ld:"",vd:{}},ob(g));G.vd=ob(G.vd);if(typeof G.ld!=="string")G.ld="";
   G.hist=ob(G.hist);G.hit=ob(G.hit);G.goal=Math.min(99,Math.max(1,parseInt(G.goal)||5));G.ga=parseInt(G.ga)>0?Math.min(99,parseInt(G.ga)):null}
 function migrateOld(){ // erster Start mit Kursen: bisherige Daten (ein Kurs) werden als „Biologie“ übernommen; die alten Schlüssel bleiben unverändert
   KM={v:1,cur:"bio",kurse:[{id:"bio",name:"Biologie",ship:1}],gone:[],bk:0,f:Date.now()};
@@ -646,7 +667,7 @@ function initKurse(){const m=rd(META,null);
     KM=Object.assign({v:1,gone:[],bk:0},m);if(!Array.isArray(KM.gone))KM.gone=[];if(!KM.kurse.some(k=>k.id===KM.cur))KM.cur=KM.kurse[0].id;if(!(KM.f>0)){KM.f=Date.now();wMeta()}}
   else migrateOld();
   loadG()}
-function boot(){initKurse();loadKurs(KM.cur);K.t=Date.now();wMeta();resetUI();startSession()}
+function boot(){visited=false;initKurse();loadKurs(KM.cur);K.t=Date.now();wMeta();resetUI();startSession()}
 // ---- Menü (eigener Bildschirm; Zurück-Taste/Wischgeste des Browsers schließt es)
 function pushH(){if(!pushed){try{history.pushState({vt:1},"");pushed=true}catch(e){}}}
 window.addEventListener("popstate",()=>{if(inMenu){pushed=false;leaveMenu()}});
@@ -664,7 +685,7 @@ let mPage=null; // Unterseite des Menüs, zu der Dialoge (Neue Lernkarte, Import
 const tnOf=()=>S.topic==="all"?"Alle Themen":(TOPICS.find(t=>t.id===S.topic)||{name:""}).name;
 const fDM=d=>d.slice(8)+"."+d.slice(5,7)+".";
 function planInfo(){const k=S.topic,d=dk();let t=`Heute ${cnt(k,d)} von ${goal(k)}`,f=null;
-  if(k==="all"){const n=TOPICS.map(x=>({x,dd:dueDays(x.id)})).filter(y=>y.dd!==null&&y.dd>=0).sort((a,b)=>a.dd-b.dd)[0];if(n)f=M.ex[n.x.id]}
+  if(k==="all"){const n=nearAll();if(n)f=n.date}
   else{const dd=dueDays(k);if(dd!==null&&dd>=0)f=M.ex[k]}
   return t+(f?" · Frist "+fDM(f):"")}
 function pruefInfo(){if(!M.pq||!/^\d{4}-\d\d-\d\d$/.test(M.lq))return "10 Karten aus „Gelernt“";const n=Math.max(0,Math.round((new Date(dk()+"T00:00:00")-new Date(M.lq+"T00:00:00"))/864e5));return n===0?"heute geprüft":`zuletzt vor ${n} ${n===1?"Tag":"Tagen"}`}
@@ -768,14 +789,14 @@ function loadDlg(){enterM();let data=null,armed=false;
 document.addEventListener("keydown",e=>{if(editing||/SELECT|INPUT|TEXTAREA/.test(e.target.tagName))return;
   if(e.key===" "||e.key==="Enter"){e.preventDefault();reveal()}
   else if(e.key==="ArrowLeft"||e.key==="1")rate(false);else if(e.key==="ArrowRight"||e.key==="2")rate(true)});
-function migrate(){for(const k in S.c){const c=S.c[k];if(c.w){c.w=0;c.b=LAST;c.d=S.t+gapR(LAST)}}} // früher wartende Fach-4-Karten (bereits mit „Sitzt“ bewertet) → „Gelernt“
+function migrate(){for(const k in S.c){const c=S.c[k];if(c.w){c.w=0;c.b=LAST;c.d=S.t+gapR(LAST)}if(c.b===LAST&&!c.g)c.g=1}} // früher wartende Fach-4-Karten (bereits mit „Sitzt“ bewertet) → „Gelernt“
 function startSession(){
   migrate();const now=Date.now();if(S.sess&&S.ts&&now-S.ts<SESS_MS)return;
   S.sess=(S.sess||0)+1;const pend=[];
   for(const k in S.c){const c=S.c[k];if(c.w){pend.push(k);c.w=0;c.d=S.t}} // wartende Karten sind jetzt wieder dran
   S.cq=2;S.chk=[];S.ts=now;save()} // Einstiegs-Check: höchstens 2 zufällige Karten (die zweite nur nach „Nochmal“)
 try{localStorage.setItem("vt_probe","1");localStorage.removeItem("vt_probe")}catch(e){bad=1}
-boot();next();
+boot();welcome();next();
 </script>
 </body>
 </html>
