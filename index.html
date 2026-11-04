@@ -145,7 +145,7 @@ const NAMES=["Fach 1","Fach 2","Fach 3","Fach 4","Gelernt"];
 // Abstand bis zur Wiederholung (in Karten, nicht Zeit), je nach Fach, in das die Karte kommt: [min,max]
 const RANGE=[[3,4],[10,12],[30,40],[60,80],[150,200]];
 // WIP-Limits (Kanban) je Fach; Fach 4 und Gelernt ohne Limit
-const LIM=[5,8,12,1e9,1e9];
+const LIM=[5,8,12,1e9,1e9]; // Fach 1–3 werden je Kurs über „Planen“ gesetzt (setWip)
 const SESS_MS=10*60*1000; // neue Sitzung nach mind. 10 Min. Pause und Neuladen
 const $=id=>document.getElementById(id);
 let S,U=[],E={},CARDS=[],shown=false,cur=null,editing=false;
@@ -493,7 +493,7 @@ function rate(ok){
     else{c.b++;if(c.b===3)c.ss=S.sess;c.d=S.t+gapR(c.b)}}
   else{c.b=(isChk&&c.b===LAST)?3:c.b===LAST?2:Math.max(0,c.b-1);c.w=0;c.n=(c.n||0)+1;c.d=S.t+2+Math.min(c.n,2)} // Einstiegs-Check: „Gelernt“ + „Nochmal“ → Fach 4
   if(isChk&&ok)S.cq=0; // Check bestanden
-  S.last=CARDS[cur].k;if(!idle())S.cel=null;save();next()}
+  S.last=CARDS[cur].k;if(!idle())S.cel=null;try{wipHint(ok)}catch(e){}save();next()}
 $("topic").onchange=e=>{S.topic=e.target.value;S.last=null;save();next()};
 $("bDir").onclick=()=>{S.rev=!S.rev;shown=false;save();render()};
 $("bOk").onclick=()=>rate(true);$("bNo").onclick=()=>rate(false);
@@ -503,6 +503,9 @@ const LG={"y":{"arm":"M300 316Q299 320 299 323Q300 327 302 329Q304 332 306 333Q3
 const lg=(n,cl)=>`<svg class="${cl}" viewBox="${LVB}" aria-hidden="true">`+["y","r","b","p","g"].map((k,i)=>{const o=i<n?1:.2;return `<path fill="var(--f${i+1})" opacity="${o}" d="${LG[k].arm}"/><path fill="var(--f${i+1})" opacity="${o}" d="${LG[k].head}"/>`}).join("")+"</svg>";
 // ---- Motivation: nur lokal gespeichert (eigener Schlüssel), ohne Einfluss auf die Lernlogik
 let M={},MSG="",qz=null;
+// Gleichzeitig neue Karten (Limit Fach 1; Fach 2 und 3 wachsen im gleichen Verhältnis mit), je Kurs; Standard 5
+const wipN=v=>{v=parseInt(v);return isNaN(v)?5:Math.min(15,Math.max(3,v))};
+function setWip(n){n=wipN(n);LIM[0]=n;LIM[1]=Math.round(n*1.6);LIM[2]=Math.round(n*2.4)}
 const ob=o=>(o&&typeof o==="object"&&!Array.isArray(o))?o:{};
 // Planung: global (Name, Standardziel, Tageszähler „alle“, Tagesziel-Treffer) in vt_g_v1; je Kurs (Fristen, Ziele je Thema, Zähler je Thema, Prüfthemen, Meilensteine, Prüf-Erinnerung) in vt_k_<kurs>_p.
 // M enthält beides zusammen für den aktuellen Kurs; so bleibt die Planungslogik unverändert.
@@ -512,9 +515,9 @@ function normM(r){const m=Object.assign({nm:"",goal:5,gm:null,gk:{},hist:{},hit:
   if(m.gm){if(!m.gk.all)m.gk.all=m.gm;m.gm=null}return m}
 function mSave(){
   try{G.nm=M.nm||"";G.goal=M.goal;G.ga=M.gk.all||null;G.hist=M.hist;G.hit=M.hit;localStorage.setItem(GKEY,JSON.stringify(G))}catch(e){}
-  try{const gk=Object.assign({},M.gk);delete gk.all;localStorage.setItem(kk(K.id,"p"),JSON.stringify({ex:M.ex,gk,ht:M.ht,hh:M.hh,qt:M.qt,ms:M.ms,sod:M.sod||null,nq:M.nq,lq:M.lq,hq:M.hq,pq:M.pq?1:0}))}catch(e){}}
+  try{const gk=Object.assign({},M.gk);delete gk.all;localStorage.setItem(kk(K.id,"p"),JSON.stringify({ex:M.ex,gk,ht:M.ht,hh:M.hh,qt:M.qt,ms:M.ms,sod:M.sod||null,nq:M.nq,lq:M.lq,hq:M.hq,pq:M.pq?1:0,wip:M.wip,wq:M.wq||""}))}catch(e){}}
 function loadPlan(){const P=ob(rd(kk(K.id,"p"),{})),gk=Object.assign({},ob(P.gk));if(G.ga)gk.all=G.ga;
-  M={nm:G.nm,goal:G.goal,hist:G.hist,hit:G.hit,gm:null,exam:"",gk,ex:ob(P.ex),ht:ob(P.ht),hh:ob(P.hh),ms:ob(P.ms),qt:Array.isArray(P.qt)?P.qt:[],sod:(P.sod&&typeof P.sod==="object")?P.sod:null,nq:parseInt(P.nq)||0,lq:typeof P.lq==="string"?P.lq:"",hq:typeof P.hq==="string"?P.hq:"",pq:P.pq?1:0};
+  M={nm:G.nm,goal:G.goal,hist:G.hist,hit:G.hit,gm:null,exam:"",gk,ex:ob(P.ex),ht:ob(P.ht),hh:ob(P.hh),ms:ob(P.ms),qt:Array.isArray(P.qt)?P.qt:[],sod:(P.sod&&typeof P.sod==="object")?P.sod:null,nq:parseInt(P.nq)||0,lq:typeof P.lq==="string"?P.lq:"",hq:typeof P.hq==="string"?P.hq:"",pq:P.pq?1:0,wip:wipN(P.wip),wq:typeof P.wq==="string"?P.wq:""};setWip(M.wip);
   if(!/^\d{4}-\d\d-\d\d$/.test(M.lq)){M.lq=dk();mSave()}} // Datum der letzten Prüfung (Start: erster Aufruf)
 const dk=d=>{d=d||new Date();return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0")};
 const dAgo=n=>{const d=new Date();d.setDate(d.getDate()-n);return d};
@@ -551,6 +554,12 @@ function nearAll(){let best=null;KM.kurse.forEach(k=>{const cur=k.id===K.id,P=cu
     tp.forEach(t=>{const d=ex[t.id];if(!d)return;const dd=daysTo(d);if(dd===null||dd<0)return;if(!best||dd<best.dd)best={x:t,dd,date:d,kn:(KM.kurse.length>1&&!cur)?k.name:""}})});return best}
 // Tagesstand unter den Fächern
 function td(){const e=$("td");if(!e)return;const k=S.topic,t=cnt(k,dk()),g=goal(k);e.textContent=`Heute ${t} von ${g}`;e.classList.toggle("hit",t>=g)}
+// Angebot: viele „Sitzt“ in Folge, Fächer 1–3 fast voll, noch ungesehene Karten da -> mehr Karten gleichzeitig vorschlagen (höchstens einmal pro Woche)
+let okRun=0;
+function wipHint(ok){if(!ok){okRun=0;return}okRun++;if(okRun<12||MSG||M.wip>=15)return;
+  const d=dk(),days=M.wq?-daysTo(M.wq):99;if(days<7)return;
+  const ids=scope();if(ids.filter(i=>st(i).s&&st(i).b<=2).length<0.8*(LIM[0]+LIM[1]+LIM[2])||!ids.some(i=>!st(i).s))return; // Fächer 1–3 zu mindestens 80 % gefüllt
+  MSG="Läuft gut – mehr Karten gleichzeitig? (Menü → Planen)";M.wq=d;okRun=0;mSave()}
 // Kleine Rückmeldungen (nur Fakten, kein Druck): Besuche pro Tag, Wiedersehen nach Pause
 let visited=false;
 function motVisit(){if(visited)return;visited=true;const d=dk();G.vd=(G.vd&&G.vd.d===d)?G.vd:{d,n:0};G.vd.n=(G.vd.n||0)+1;G.ld=d;mSave()}
@@ -585,11 +594,13 @@ function motPanel(){const P=$("motP"),k=S.topic,all=k==="all";migEx();
   else if(!all&&dd!==null&&dd<0)h+=`<div class="mrow" style="color:var(--mut)">Das Fälligkeitsdatum ist vorbei.</div>`;
   const days=[];for(let i=6;i>=0;i--){const dy=dk(dAgo(i));days.push({n:DN[dAgo(i).getDay()],c:cnt(k,dy),h:hitOf(k,dy)})}
   const mx=Math.max(G,...days.map(x=>x.c)),sum=days.reduce((a,x)=>a+x.c,0),hits=days.filter(x=>x.h).length,s=streak(k);
+  h+=`<div class="mrow" style="justify-content:space-between"><span class="nw">Gleichzeitig neue Karten: <input type="number" id="mWip" min="3" max="15" value="${M.wip}" aria-label="Gleichzeitig neue Karten"></span><span style="color:var(--mut)">Standard 5</span></div><div class="mrow" style="color:var(--mut)">Mehr Karten gleichzeitig = schneller neue Herausforderungen, aber mehr Wiederholungen am Tag.</div>`;
   h+=`<div class="mrow">Serie: <b>${s}</b> ${s===1?"Tag":"Tage"} <span style="color:var(--mut)">(ein freier Tag pro Woche ist erlaubt)</span></div>`;
   h+=`<div class="wk">${days.map(x=>`<div class="${x.h?"h":""}"><i style="height:${Math.max(4,x.c/mx*34)}px"></i>${x.n}</div>`).join("")}</div><div class="mrow" style="color:var(--mut)">Letzte 7 Tage: ${sum} neu gelernt · Ziel an ${hits} ${hits===1?"Tag":"Tagen"} erreicht</div>`;
   h+=`<div class="mrow">${lg(sym(),"lgb")} ${pct()} % aller Karten sind „Gelernt“ (${nLearned()} von ${CARDS.length})</div>`;
   P.innerHTML=h;
   $("mGoal").onchange=e=>{const v=parseInt(e.target.value);if(isNaN(v))delete M.gk[k];else M.gk[k]=clampG(v);fixHit();mSave();motUpd()};
+  $("mWip").onchange=e=>{M.wip=wipN(e.target.value);setWip(M.wip);mSave();motUpd()};
   if($("mDue"))$("mDue").onchange=e=>{const v=e.target.value;if(v)M.ex[k]=v;else delete M.ex[k];fixHit();mSave();motUpd()};
   if($("mAuto"))$("mAuto").onclick=()=>{delete M.gk[k];fixHit();mSave();motUpd()}}
 
