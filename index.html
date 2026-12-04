@@ -651,7 +651,7 @@ function motPanel(){const P=$("motP"),k=S.topic,all=k==="all";migEx();P.__us=nul
   const d=dk(),t=cnt(k,d),G=goal(k),sg=sugg(k),DN=["So","Mo","Di","Mi","Do","Fr","Sa"];
   const near=all?nearAll():null;
   const due=M.ex[k]||"",nt=all?null:nearT(k),dd=all?(near?near.dd:null):(nt?nt.dd:null),inD=n=>n===0?"heute":`in ${n} ${n===1?"Tag":"Tagen"}`;
-  let h=`<div class="mrow" style="justify-content:space-between"><span class="nw">Heute: <b>${t}</b> von <input type="number" id="mGoal" min="1" max="99" value="${G}" aria-label="Heute zu lernende Karten"></span>${all?"":`<span class="nw">${isK()?"Fällig (Thema)":"Fällig"}: <input type="date" id="mDue" value="${esc(due)}" aria-label="Fälligkeitsdatum"></span>`}</div><div class="mbar"><i style="width:${Math.min(100,t/G*100)}%"></i></div>`;
+  let h=`<div class="mrow" style="justify-content:space-between"><span class="nw">Heute: <b>${t}</b> von <input type="number" id="mGoal" min="1" max="99" value="${G}" aria-label="Heute zu lernende Karten"></span>${all?"":`<span class="nw">Fällig: <input type="date" id="mDue" value="${esc(due)}" aria-label="Fälligkeitsdatum"></span>`}</div><div class="mbar"><i style="width:${Math.min(100,t/G*100)}%"></i></div>`;
   if(sg!==null)h+=`<div class="mrow" style="color:var(--mut)">Vorschlag: ${sg} pro Tag${all?(near?` · als Nächstes fällig: ${near.kn?esc(near.kn)+" · ":""}${near.x.num} ${inD(near.dd)}`:""):` · fällig ${inD(dd)}`}${M.gk[k]&&M.gk[k]!==sg?` <button class="lnk" id="mAuto">Vorschlag übernehmen</button>`:""}</div>`;
   else if(!all&&dueDays(k)!==null&&dueDays(k)<0)h+=`<div class="mrow" style="color:var(--mut)">Das Fälligkeitsdatum ist vorbei.</div>`;
   if(isK()&&!all){const us=unitsFor(K.id).filter(u=>u.tid===k&&u.key!==k);
@@ -676,23 +676,30 @@ function motPanel(){const P=$("motP"),k=S.topic,all=k==="all";migEx();P.__us=nul
 
 const shuf=a=>{for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a};
 const qDone=()=>{qz=null;next()};
-function quiz(){editing=true;$("bNo").disabled=$("bOk").disabled=true;
-  const cnt={};TOPICS.forEach(t=>cnt[t.id]=CARDS.filter((c,i)=>vis(i)&&st(i).b===LAST&&c.tids.includes(t.id)).length);
-  if(!Object.values(cnt).some(n=>n)){qz={mode:"none"};$("stage").innerHTML=`<div class="card" style="cursor:default"><div class="done"><div style="font-size:2.5rem">🗂️</div><h2>Noch nichts zu prüfen</h2><p>Geprüft werden Karten aus dem Fach „Gelernt“. Sobald dort die ersten Karten liegen, kannst du dich hier testen.</p><div class="row"><button class="neutral" id="qX">Zurück zum Lernen</button></div></div></div>`;$("qX").onclick=()=>{qz=null;closeForm()};return}
+const QB=()=>isK()?2:LAST,qL=()=>isK()?"ab Fach 3":"aus „Gelernt“"; // Prüfen: Fachbegriffe aus „Gelernt“, Kompetenzen ab Fach 3
+function quiz(){enterM();const both=segUpd();
+  const cnt={};TOPICS.forEach(t=>cnt[t.id]=CARDS.filter((c,i)=>vis(i)&&st(i).b>=QB()&&c.tids.includes(t.id)).length);
+  const has=Object.values(cnt).some(n=>n);
   let sel=M.qt.filter(t=>cnt[t]);if(!sel.length)sel=S.topic!=="all"&&cnt[S.topic]?[S.topic]:TOPICS.filter(t=>cnt[t.id]).map(t=>t.id);
-  qz={mode:"setup"};
-  $("stage").innerHTML=`<div class="edit"><div class="tag" id="qM">Prüfen · ${KM.kurse.length>1?esc(K.name)+" · ":""}10 Karten aus „Gelernt“</div><label>Themen</label><div class="chk col">${TOPICS.map(t=>`<label${cnt[t.id]?"":' style="opacity:.45"'}><input type="checkbox" value="${t.id}"${sel.includes(t.id)?" checked":""}${cnt[t.id]?"":" disabled"}>${t.num} ${t.name} · ${cnt[t.id]}</label>`).join("")}</div><div class="row"><button class="neutral" id="qCa">Abbrechen</button><button class="ok" id="qGo">Starten</button></div></div>`;
-  $("qCa").onclick=()=>{qz=null;closeForm()};
+  qz={mode:has?"setup":"none"};
+  $("stage").innerHTML=`<div class="edit"><div class="mh"><button class="lnk" id="qB">‹ Menü</button><b>Prüfen</b><span class="mhs"></span></div>${both?`<div class="seg"><button id="qF" class="${K.id==="bio"?"on":""}">Fachbegriffe</button><button id="qK" class="${isK()?"on":""}">Kompetenzen</button></div>`:""}`+
+    (has?`<div class="tag" id="qM" style="text-align:left">10 Karten ${qL()}${gA()?" · Grundkurs":""}</div><label>Themen</label><div class="chk col">${TOPICS.map(t=>`<label${cnt[t.id]?"":' style="opacity:.45"'}><input type="checkbox" value="${t.id}"${sel.includes(t.id)?" checked":""}${cnt[t.id]?"":" disabled"}>${t.num} ${esc(t.name)} · ${cnt[t.id]}</label>`).join("")}</div><div class="row"><button class="neutral" id="qCa">Abbrechen</button><button class="ok" id="qGo">Starten</button></div>`
+    :`<div class="done"><div style="font-size:2.5rem">🗂️</div><h2>Noch nichts zu prüfen</h2><p>Geprüft werden Karten ${isK()?"ab Fach 3":"aus dem Fach „Gelernt“"}. Sobald dort die ersten Karten liegen, kannst du dich hier testen.</p><div class="row"><button class="neutral" id="qCa">Zurück zum Lernen</button></div></div>`)+`</div>`;
+  $("qB").onclick=()=>{qz=null;menu()};$("qCa").onclick=()=>{qz=null;leaveMenu()};
+  if($("qF"))$("qF").onclick=()=>{if(K.id!=="bio"){setKurs("bio");menuK=null;quiz()}};
+  if($("qK"))$("qK").onclick=()=>{if(!isK()){setKurs(KID);menuK=null;quiz()}};
+  if(!has)return;
   $("qGo").onclick=()=>{const tids=[...document.querySelectorAll("#stage .chk input:checked")].map(x=>x.value);
     if(!tids.length){$("qM").textContent="Bitte mindestens ein Thema wählen";return}
-    M.qt=tids;mSave();const q=shuf(CARDS.map((_,i)=>i).filter(i=>vis(i)&&st(i).b===LAST&&CARDS[i].tids.some(t=>tids.includes(t)))).slice(0,10);
+    M.qt=tids;mSave();const q=shuf(CARDS.map((_,i)=>i).filter(i=>vis(i)&&st(i).b>=QB()&&CARDS[i].tids.some(t=>tids.includes(t)))).slice(0,10);
+    leaveQuiet();$("bNo").disabled=$("bOk").disabled=true; // Prüfen läuft in der Lernansicht (mit Nochmal/Sitzt)
     qz={mode:"run",q,i:0,ok:0,miss:0,sh:false};qzR()}}
 function qzRate(ok){const z=qz;if(!z||z.mode!=="run"||!z.sh)return;
-  if(ok)z.ok++;else{const c=st(z.q[z.i]);if(c.b===LAST){c.b=3;c.w=0;c.n=(c.n||0)+1;c.d=S.t+2+Math.min(c.n,2);save()}z.miss++} // nicht gewusst → zurück in Fach 4
+  if(ok)z.ok++;else{const c=st(z.q[z.i]);if(c.b>=QB()){c.b=c.b-1;c.w=0;c.n=(c.n||0)+1;c.d=S.t+2+Math.min(c.n,2);save()}z.miss++} // nicht gewusst → ein Fach zurück (aus „Gelernt“ in Fach 4)
   z.i++;z.sh=false;qzR()}
 function qzR(){const z=qz,S_=$("stage");
   if(z.i>=z.q.length){M.lq=dk();M.pq=1;M.nq=0;mSave();logRes(z);$("bNo").disabled=$("bOk").disabled=true;
-    S_.innerHTML=`<div class="card" style="cursor:default"><div class="done"><div style="font-size:2.5rem">${z.miss?"✅":"🎉"}</div><h2>${z.ok} von ${z.q.length} sitzen</h2><p>${z.miss?`${z.miss} ${z.miss===1?"Karte geht":"Karten gehen"} zurück in Fach 4 und ${z.miss===1?"kommt":"kommen"} bald wieder.`:"Alle Karten bleiben in „Gelernt“."}</p><div class="row"><button class="neutral" id="qX">Zurück zum Lernen</button></div></div></div>`;$("qX").onclick=qDone;return}
+    S_.innerHTML=`<div class="card" style="cursor:default"><div class="done"><div style="font-size:2.5rem">${z.miss?"✅":"🎉"}</div><h2>${z.ok} von ${z.q.length} sitzen</h2><p>${z.miss?`${z.miss} ${z.miss===1?"Karte geht":"Karten gehen"} ${isK()?"ein Fach zurück":"zurück in Fach 4"} und ${z.miss===1?"kommt":"kommen"} bald wieder.`:isK()?"Alle Karten bleiben in ihrem Fach.":"Alle Karten bleiben in „Gelernt“."}</p><div class="row"><button class="neutral" id="qX">Zurück zum Lernen</button></div></div></div>`;$("qX").onclick=qDone;return}
   const i=z.q[z.i],T=gT(i),D=gD(i),q=S.rev?D:T,a=S.rev?T:D;
   if(isK()){S_.innerHTML=`<div class="card kc" id="qC"><div class="tag">Prüfen · ${z.i+1}/${z.q.length}</div>${kHTML(i,z.sh)}</div><div class="tools"><button class="lnk" id="qEnd">Prüfung beenden</button></div>`;
     $("bNo").disabled=$("bOk").disabled=!z.sh;$("qC").onclick=()=>{if(!z.sh){z.sh=true;qzR()}};$("qEnd").onclick=qDone;return}
@@ -773,7 +780,7 @@ function planInfo(){const k=S.topic,d=dk();let t=`Heute ${cnt(k,d)} von ${goal(k
   if(k==="all"){const n=nearAll();if(n)f=n.date}
   else{const n=nearT(k);if(n)f=n.date}
   return t+(f?" · Frist "+fDM(f):"")+(gA()?" · Grundkurs":"")}
-function pruefInfo(){if(!M.pq||!/^\d{4}-\d\d-\d\d$/.test(M.lq))return "10 Karten aus „Gelernt“";const n=Math.max(0,Math.round((new Date(dk()+"T00:00:00")-new Date(M.lq+"T00:00:00"))/864e5));return n===0?"heute geprüft":`zuletzt vor ${n} ${n===1?"Tag":"Tagen"}`}
+function pruefInfo(){if(!M.pq||!/^\d{4}-\d\d-\d\d$/.test(M.lq))return "10 Karten "+qL();const n=Math.max(0,Math.round((new Date(dk()+"T00:00:00")-new Date(M.lq+"T00:00:00"))/864e5));return n===0?"heute geprüft":`zuletzt vor ${n} ${n===1?"Tag":"Tagen"}`}
 function menu(msg){enterM();rsOff();kArm=null;mPage=null;const tn=tnOf(),bi=bkInfo();
   $("stage").innerHTML=`<div class="edit"><div class="mh"><button class="lnk" id="mB">‹ Zurück</button><b>Menü</b><span class="mhs"></span></div>
 <button class="mi" id="mKT" style="margin-top:4px"><span>Kurs</span><small>${esc(K.name)} ›</small></button>
@@ -786,7 +793,7 @@ function menu(msg){enterM();rsOff();kArm=null;mPage=null;const tn=tnOf(),bi=bkIn
 <button class="mi" id="mLd"><span>Laden</span><small>aus Datei ›</small></button>
 <div class="mini" id="mMsg">${msg?esc(msg):""}</div></div>`;
   $("mB").onclick=()=>leaveMenu();$("mKT").onclick=()=>kursMenu();$("mLrn").onclick=()=>leaveMenu();$("mPlan").onclick=planDlg;$("mSv").onclick=saveDlg;$("mLd").onclick=loadDlg;
-  $("mQz").onclick=()=>{leaveQuiet();quiz()}} // Prüfen läuft in der Lernansicht (mit Nochmal/Sitzt), das Menü wird dafür verlassen
+  $("mQz").onclick=()=>quiz()} // Prüfen: Auswahl als Menüseite, die Prüfung selbst läuft in der Lernansicht
 // Unterseite „Kurs“
 function kursMenu(msg){enterM();rsOff();kArm=null;mPage=kursMenu;
   $("stage").innerHTML=`<div class="edit"><div class="mh"><button class="lnk" id="mB">‹ Menü</button><b>Kurs</b><span class="mhs"></span></div>
