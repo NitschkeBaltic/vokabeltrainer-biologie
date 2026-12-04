@@ -22,6 +22,7 @@ h1{font-size:1.25rem;margin:4px 0 2px}
 .box{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:8px 2px;text-align:center;font-size:.72rem;color:var(--mut)}
 .box b{display:block;font-size:1.2rem;color:var(--ink)}
 .box.cur{outline:2px solid var(--acc)}
+.box.goal{border:2px solid var(--grn);padding:7px 1px;background:color-mix(in srgb,var(--grn) 12%,var(--card));color:var(--grn);font-weight:600}.box.goal.cur{outline-offset:2px} /* Kompetenzen: Fach 3 als Zwischenziel */
 .bar{height:8px;background:var(--line);border-radius:6px;overflow:hidden;margin-bottom:16px}
 .bar i{display:block;height:100%;width:0;background:var(--acc);transition:width .3s,background .3s}
 .lg{width:1.2em;height:1.2em;vertical-align:-.25em;margin-right:3px}.lgb{width:34px;height:34px;flex:none}
@@ -244,7 +245,7 @@ function render(){
   const ne=Object.keys(E).length+U.length;noteUpdate();
   $("bDir").textContent="⇄";$("bDir").title=$("bDir").ariaLabel="Kartenseite wechseln: aktuell "+(S.rev?"Beschreibung → Begriff":"Begriff → Beschreibung");$("bDir").classList.toggle("rev",!!S.rev);$("bDir").style.display=isK()?"none":"";
   const ids=scope(),counts=NAMES.map((_,b)=>ids.filter(i=>st(i).b===b).length);
-  $("boxes").innerHTML=NAMES.map((nm,b)=>`<div class="box${cur!=null&&st(cur).b===b?' cur':''}" ><b>${counts[b]}</b>${nm}</div>`).join("");
+  $("boxes").innerHTML=NAMES.map((nm,b)=>`<div class="box${cur!=null&&st(cur).b===b?' cur':''}${isK()&&b===2?' goal':''}"${isK()&&b===2?' title="Zwischenziel: Fach 3"':''}><b>${counts[b]}</b>${nm}</div>`).join("");
   {const p=ids.length?counts[LAST]/ids.length*100:0,bb=$("bar");bb.style.width=p+"%";bb.style.background=p<25?"var(--red)":p<75?"var(--yel)":"var(--grn)"}
   const rest=ids.length-counts[LAST];$("sub").textContent=MSG||((rest>0&&rest<=3&&ids.length>=10)?`Fast geschafft – noch ${rest} ${rest===1?"Karte":"Karten"} bis „Gelernt“`:"");try{motUpd()}catch(e){}
   if(cur==null||cur===undefined){
